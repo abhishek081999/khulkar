@@ -36,18 +36,19 @@ const shawlBox = () => `<canvas class="shawl" id="shawl" role="img" aria-label="
 const topBar = (back, i, n) => `<div class="play-top"><a class="icon" href="${back}" aria-label="Close">${ICON.back}</a><progress max="${n}" value="${i}" aria-label="Progress"></progress><span class="count">${Math.min(i + 1, n)} / ${n}</span></div>`;
 
 function play({ title, questions, back, onDone }) {
-  const main = $("#main"); let i = 0, right = 0; let missed = [];
+  const main = $("#main"); let i = 0, right = 0, you = ""; let missed = [];
   if (!questions.length) { location.hash = back; return; }
 
   const frame = body => { main.innerHTML = `<div class="play">${topBar(back, i, questions.length)}<h1 class="sr">${esc(title)}</h1>${body}<div class="verdict" id="verdict" aria-live="polite"></div></div>`; signal.paint(); };
   const go = () => { ++i < questions.length ? show() : finish(); };
   function verdict(ok, answer, why, speak, canArgue) {
     if (ok) right++; else missed.push(answer);
+    const undo = noteSlip(questions[i], ok, you, { title, back });
     const v = $("#verdict"); v.className = "verdict on " + (ok ? "good" : "bad");
     v.innerHTML = `<p class="v-title">${ok ? "Correct" : "Not yet"}</p><p class="v-answer">${esc(answer)}${speak ? sayBtn(speak) : ""}</p>${why ? `<p>${esc(why)}</p>` : ""}<div class="row"><button class="btn" id="next" type="button">Continue</button>${canArgue && !ok ? `<button class="btn quiet" id="mine" type="button">My answer is right too</button>` : ""}</div>`;
     if (speak) say(speak);
     $("#next").onclick = go;
-    if ($("#mine")) $("#mine").onclick = () => { right++; missed.pop(); go(); };
+    if ($("#mine")) $("#mine").onclick = () => { right++; missed.pop(); undo(); noteSlip(questions[i], true, you, { title, back }); go(); };
     $("#next").focus({ preventScroll: true });
     v.scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
   }
@@ -63,7 +64,7 @@ function play({ title, questions, back, onDone }) {
       + `<canvas class="signal" aria-hidden="true"></canvas><div class="opts">${opts.map(o => `<button type="button" class="opt">${esc(o)}</button>`).join("")}</div>`);
     if (q.type === "listen") setTimeout(() => say(q.play), 250);
     $$(".opt").forEach((b, n) => b.onclick = () => {
-      const ok = opts[n] === q.a;
+      const ok = opts[n] === q.a; you = opts[n];
       $$(".opt").forEach((x, m) => { x.disabled = true; if (opts[m] === q.a) x.classList.add("right"); else if (m === n) x.classList.add("wrong"); });
       verdict(ok, q.say && q.type === "mcq" && !q.showA ? q.say : q.a, q.why, q.type === "listen" ? q.play : q.say);
     });
@@ -75,7 +76,7 @@ function play({ title, questions, back, onDone }) {
     $("#form").onsubmit = e => {
       e.preventDefault(); const t = $("#typed").value.trim(); if (!t) return $("#typed").focus();
       const flat = s => s.split(/\s+/).flatMap(norm).join(" ");
-      $("#typed").disabled = true; $("#form button").remove();
+      you = t; $("#typed").disabled = true; $("#form button").remove();
       verdict(flat(t) === flat(q.a), q.a, "", q.a, true);
     };
   }
@@ -97,7 +98,7 @@ function play({ title, questions, back, onDone }) {
     const refocus = () => ($("#bank .word:not(:disabled)") || $("#check")).focus({ preventScroll: true });
     draw();
     $("#check").onclick = () => {
-      const ok = picked.map(n => bank[n]).join(" ") === words.join(" ");
+      you = picked.map(n => bank[n]).join(" "); const ok = you === words.join(" ");
       $$(".word").forEach(b => b.disabled = true); $("#check").parentElement.remove();
       $("#line").classList.add(ok ? "right" : "wrong");
       verdict(ok, q.en, ok ? "" : "Say it aloud once before you continue.", q.en);
@@ -107,7 +108,7 @@ function play({ title, questions, back, onDone }) {
     const pct = Math.round(right / questions.length * 100), r = onDone(pct) || {};
     main.innerHTML = `<div class="finish">${shawlBox()}<h1>${pct >= 80 ? "Well done." : pct >= 60 ? "Good work." : "Good try."}</h1>
       <p class="lead">You got ${right} of ${questions.length} right. ${r.text || ""}</p>
-      ${missed.length ? `<h2>Read these aloud once</h2><ul class="lines">${[...new Set(missed)].map(m => `<li><div><span class="en">${esc(m)}</span></div>${sayBtn(m)}</li>`).join("")}</ul>` : ""}
+      ${missed.length ? `<h2>Read these aloud once</h2><ul class="lines">${[...new Set(missed)].map(m => `<li><div><span class="en">${esc(m)}</span></div>${sayBtn(m)}</li>`).join("")}</ul><p class="mute after">These are saved in <a href="#/slips">My mistakes</a> and come back tomorrow.</p>` : ""}
       <div class="row"><a class="btn" href="${r.next || "#/"}">${esc(r.nextText || "Go to Today")}</a>${r.also ? `<a class="btn quiet" href="${r.also[0]}">${r.also[1]}</a>` : ""}<button class="btn quiet" id="again" type="button">Practise again</button></div></div>`;
     drawShawl($("#shawl"), true);
     $("#again").onclick = () => { i = 0; right = 0; missed = []; questions = shuffle(questions); show(); };

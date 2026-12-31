@@ -13,6 +13,13 @@ A free app that takes you from basic sentences to confident, professional Englis
 - **Listen and retell:** 20 original short stories in 3 levels. Listen without reading, answer 3 questions, tell the story in your own words, and hear your recording.
 - **Mock job interview:** 8 kinds of jobs and 52 questions. The app asks one question after another, records each answer, and shows a good answer for each one at the end.
 - **Public speaking:** 7 model speeches, simple shapes for any talk, stage tips.
+- **My mistakes:** every wrong quiz answer is saved and comes back after 1, 3 and 7 days, until you get it right three times in a row. It also shows where you slip most.
+- **Soft skills:** 28 skills in 7 groups, from staying calm and listening to solving problems, negotiating and leading. Each has clear steps, sentences with sound, better ways to say things, practice, a speaking task and a real-life mission.
+  - A skill check that shows your seven areas and the three skills to start with.
+  - Etiquette for 22 places, from greetings, messages and the office to table manners, weddings and other cultures: do's, don'ts, polite sentences and practice for each, and a test.
+  - 13 hard conversations where your choices change how the other person reacts and how it ends.
+  - 16 situations for finding the right tone, and a final test.
+  - A place to write 8 true stories for interviews (situation, task, action, result), with checks as you write.
 - **Voice training:** 20 exercises for breath, a deeper and fuller sound, clarity, power and expression, with a live pitch and breath meter.
 - **Pronunciation:** the 44 sounds, difficult pairs, silent letters, word stress, sentence stress, voice up or down, joining words and weak sounds, each with sound, and all with practice.
 - **3,000 most common words:** 60 steps of 50 words, each word with a simple meaning, an example, sound and optional Hindi, plus search, flash cards with spaced revision, tests and speaking.
@@ -48,7 +55,7 @@ Open `js/data/sentences.js`, find a situation, and add one line. A note after `|
 Let's touch base next week. | speak briefly
 ```
 
-After changing any file, raise the number in `CACHE` at the top of `sw.js` (for example `khulkar-17` to `khulkar-18`) so that phones pick up the new version.
+After changing any file, raise the number in `CACHE` at the top of `sw.js` (for example `khulkar-19` to `khulkar-20`) so that phones pick up the new version.
 
 ## Good to know
 

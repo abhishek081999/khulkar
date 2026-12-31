@@ -10,10 +10,29 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- saved progress ---------- */
 const KEY = "khulkar.v1";
-const blank = () => ({ days: {}, bands: 1, seen: 0, lessons: {}, cards: {}, ladder: {}, said: {}, tests: {}, vx: {}, best: {}, mine: [], focus: "auto", hindi: false, v: 2, theme: "dark", rate: 0.9, voice: "", hide: false });
+const blank = () => ({ days: {}, bands: 1, seen: 0, lessons: {}, cards: {}, ladder: {}, said: {}, tests: {}, vx: {}, best: {}, mine: [], soft: { first: null, now: null, day: "", did: {}, star: {} }, slips: {}, fixed: 0, focus: "auto", hindi: false, v: 2, theme: "dark", rate: 0.9, voice: "", hide: false });
 let S = blank();
+// Soft skills: ratings from the skill check, missions done and the learner's own stories. Anything unexpected is left out.
+const softSave = d => {
+  const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {}, pick = (o, ok) => Object.fromEntries(Object.entries(obj(o)).filter(([, v]) => ok(v)));
+  const rates = o => { const r = pick(o, v => Number.isInteger(v) && v >= 1 && v <= 5); return Object.keys(r).length ? r : null; }; d = obj(d);
+  return { first: rates(d.first), now: rates(d.now), day: typeof d.day === "string" ? d.day : "", did: pick(d.did, v => v === 1), star: pick(d.star, v => Array.isArray(v) && v.length === 4 && v.every(t => typeof t === "string")) };
+};
+// Saved mistakes: only complete questions of a known type are kept.
+const slipSave = d => {
+  const str = x => typeof x === "string", text = x => str(x) ? x : "", list = x => Array.isArray(x) && x.every(str) ? x : [], out = {};
+  for (const [k, x] of Object.entries(d && typeof d === "object" && !Array.isArray(d) ? d : {})) {
+    if (!x || !Number.isInteger(x.due) || ![0, 1, 2].includes(x.box)) continue;
+    const base = { type: x.type, why: text(x.why), you: text(x.you), from: text(x.from), back: /^#\//.test(text(x.back)) ? x.back : "#/", box: x.box, due: x.due };
+    if (x.type === "build" && text(x.en)) out[k] = { ...base, en: x.en, note: text(x.note), hi: text(x.hi), extra: list(x.extra) };
+    else if (x.type === "fix" && text(x.bad) && text(x.a)) out[k] = { ...base, bad: x.bad, a: x.a };
+    else if (x.type === "listen" && text(x.play) && text(x.a) && list(x.wrong).length) out[k] = { ...base, play: x.play, a: x.a, wrong: x.wrong };
+    else if (x.type === "mcq" && text(x.a) && list(x.wrong).length) out[k] = { ...base, q: text(x.q), help: text(x.help), a: x.a, wrong: x.wrong, say: text(x.say), showA: !!x.showA };
+  }
+  return out;
+};
 // Saves from before the night design had "same as device" as the default, so they move to night. A chosen colour stays.
-const fromSave = d => { const s = Object.assign(blank(), d); if (!Array.isArray(s.mine)) s.mine = []; s.mine = s.mine.filter(w => w && typeof w.en === "string" && typeof w.mean === "string").map(w => ({ en: w.en, mean: w.mean, ex: typeof w.ex === "string" ? w.ex : "" })); if (!d.v) { s.v = 2; if (s.theme === "auto") s.theme = "dark"; } return s; };
+const fromSave = d => { const s = Object.assign(blank(), d); if (!Array.isArray(s.mine)) s.mine = []; s.mine = s.mine.filter(w => w && typeof w.en === "string" && typeof w.mean === "string").map(w => ({ en: w.en, mean: w.mean, ex: typeof w.ex === "string" ? w.ex : "" })); s.soft = softSave(d.soft); s.slips = slipSave(d.slips); s.fixed = Number.isInteger(d.fixed) && d.fixed > 0 ? d.fixed : 0; if (!d.v) { s.v = 2; if (s.theme === "auto") s.theme = "dark"; } return s; };
 try { S = fromSave(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* damaged save: start clean */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("Your progress can't be saved. Try turning off private mode."); } };
 
@@ -274,11 +293,13 @@ const ICON = {
   mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
   stop: svg('<rect x="6" y="6" width="12" height="12"/>'),
   check: svg('<path d="M5 12l5 5L19 7"/>'),
+  cross: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   back: svg('<path d="M14 5l-7 7 7 7"/>'),
   today: svg('<path d="M4 11l8-7 8 7v9H4z"/>'),
   learn: svg('<path d="M4 5h7v14H4zM13 5h7v14h-7z"/>'),
   phrases: svg('<path d="M4 5h16v11H11l-5 4v-4H4z"/>'),
   play: svg('<path d="M7 5l12 7-12 7z"/>'),
+  people: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6.5 6.5-6.5s6.5 2.5 6.5 6.5M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2c2.2.9 3.5 3 3.5 5.8"/>'),
   himmat: svg('<path d="M3 19l6-11 4 6 2-3 6 8z"/>')
 };
 const sayBtn = (t, slow) => `<button class="say" type="button" data-say="${esc(t)}"${slow ? ' data-slow="1"' : ""} aria-label="${slow ? "Hear it slowly" : "Hear it"}: ${esc(t)}">${slow ? ICON.slow : ICON.sound}</button>`;

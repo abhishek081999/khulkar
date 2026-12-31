@@ -1,6 +1,6 @@
 // Screens and navigation.
 const main = $("#main");
-const NAV = [["", "Today", "today"], ["learn", "Grammar", "learn"], ["phrases", "Sentences", "phrases"], ["speak", "Speak", "mic"], ["courage", "Confidence", "himmat"]];
+const NAV = [["", "Today", "today"], ["learn", "Grammar", "learn"], ["phrases", "Sentences", "phrases"], ["speak", "Speak", "mic"], ["soft", "Soft skills", "people"], ["courage", "Confidence", "himmat"]];
 const passed = id => S.lessons[id] >= 60;
 const nextLesson = () => K.grammar.find(l => !passed(l.id));
 const baseList = K.words.flatMap(c => c.list), allWords = [...baseList, ...K.common.filter(w => !baseWords.has(lower(w.en)))];
@@ -43,11 +43,15 @@ function vToday() {
     ${next ? `<a class="btn" href="${next[1]}">${done ? "Next" : "Start"}</a>` : `<a class="btn" href="#/speak">Keep speaking</a>`}</div></section>
     <h2>Today's practice</h2>
     <ol class="path">${tasks.map(([k, href, en, about], i) => row(href, en, about, { left: tile(i + 1, t[k]), right: tick(t[k]) }).replace("<li>", `<li class="${t[k] ? "did" : next && next[0] === k ? "next" : ""}">`)).join("")}</ol>
+    ${slipsDue().length ? `<h2>Fix your mistakes</h2><ul class="list">${row("#/slips", "My mistakes", `${slipsDue().length} ready to review today`, { left: tile(43, 0) })}</ul>` : ""}
     <h2>Before you speak</h2><ul class="list">${row("#/voice/routine", "Warm up your voice", `${routineMins()} minutes for a deeper, clearer sound`, { left: tile(8, t.voice), right: tick(t.voice) })}</ul>
+    <h2>Soft skill of the day</h2><ul class="list">${softToday()}</ul>
     <label class="field focus-pick">What do you want to focus on?<select id="focus"><option value="auto">Something new every day (today: ${esc(p.g[1])})</option>${K.groups.map(g => `<option value="${g[0]}"${S.focus === g[0] ? " selected" : ""}>${esc(g[1])}</option>`).join("")}</select></label>`, "");
   drawShawl($("#shawl"), true);
   $("#focus").onchange = e => { S.focus = e.target.value; save(); vToday(); $("#focus").focus({ preventScroll: true }); };
 }
+
+const softToday = () => { const s = nextSkill(), c = nextScene(); return s ? row(`#/soft/${s.id}`, s.en, s.about, { left: tile(14, 0) }) : c ? row(`#/scene/${c.id}`, c.en, "A hard conversation", { left: tile(15, 0) }) : row("#/missions", "Real-life missions", "Use your skills with real people", { left: tile(18, 1) }); };
 
 /* ---------- Grammar ---------- */
 function vLearn() {
@@ -59,6 +63,7 @@ function vLearn() {
     ${row("#/play/tenses", "Tense practice", "12 questions, one for each tense")}
     ${row("#/play/build", "Sentence builder", "Put the words in order")}
     ${row("#/play/mixed", "Mixed test", "15 questions from your lessons")}
+    ${row("#/slips", "My mistakes", slipList().length ? `${slipList().length} saved, ${slipsDue().length} ready today` : "Your wrong answers are saved here")}
     ${row("#/mistakes", "Common mistakes", `${K.mistakes.length} mistakes Indian speakers make`)}
     ${row("#/verbs", "Verb forms", "go, went, gone")}</ul>
     ${K.levels.map(v => { const ls = K.grammar.filter(l => l.level === v.n), d = ls.filter(l => passed(l.id)).length; return `<h2 id="level-${v.n}">${v.en}</h2><p class="prose">${v.about} <span class="mute">${d} of ${ls.length} done</span></p>${dots(d, ls.length)}
@@ -82,6 +87,9 @@ const fix = ([w, r, why]) => `<li><p class="was"><span class="sr">Wrong: </span>
 
 function vPlay(kind, id) {
   main.dataset.tab = "learn";
+  if (["skill", "softpart", "tones", "softtest"].includes(kind)) { main.dataset.tab = "soft"; return playSoft(kind, id); }
+  if (kind === "slips") { main.dataset.tab = ""; return playSlips(); }
+  if (kind === "manner") { main.dataset.tab = "soft"; return playManner(id); }
   const plain = task => pct => { complete(task); return { text: pct < 60 ? "One more round will make it stick." : "" }; };
   if (kind === "lesson") {
     const i = K.grammar.findIndex(l => l.id === id), l = K.grammar[i]; if (!l) return vLearn();
@@ -254,7 +262,7 @@ function vPhrases(id) {
     $("#find").oninput = e => {
       const s = e.target.value.trim().toLowerCase(); $("#cats").hidden = !!s;
       if (!s) return $("#res").innerHTML = "";
-      const all = [...allSaid, ...lifeSaid, ...pointSaid, ...baseList.map(w => ({ en: w.en, note: w.mean, hi: w.hi })), ...vocabFind(), ...K.idioms.map(x => ({ en: x[0], note: x[1] })), ...K.decks.flatMap(d => d.list).map(x => ({ en: bare(x.ex), note: `${x.term}: ${x.mean}` })), ...K.grammar.flatMap(l => l.ex).map(en => ({ en }))];
+      const all = [...allSaid, ...lifeSaid, ...pointSaid, ...softSaid, ...mannerSaid, ...baseList.map(w => ({ en: w.en, note: w.mean, hi: w.hi })), ...vocabFind(), ...K.idioms.map(x => ({ en: x[0], note: x[1] })), ...K.decks.flatMap(d => d.list).map(x => ({ en: bare(x.ex), note: `${x.term}: ${x.mean}` })), ...K.grammar.flatMap(l => l.ex).map(en => ({ en }))];
       const hits = all.filter(x => [x.en, x.note, x.hi].join(" ").toLowerCase().includes(s)).slice(0, 40);
       $("#res").innerHTML = hits.length ? lines(hits) : `<p class="empty">Nothing found. Try a shorter word, such as "bus" or "late".</p>`;
     };
@@ -306,7 +314,7 @@ function vSpeech(id) {
   playAll($("#all"), $$(".lines li")); recordBox($("#own"));
 }
 function practiceSet(id) {
-  const vs = vocabSet(id); if (vs) return vs;
+  const vs = vocabSet(id) || softSet(id); if (vs) return vs;
   const job = /^answers-/.test(id) && jobOf(id.slice(8)); if (job) return { en: `${job.en}: answers`, back: `#/interview/${job.id}/answers`, tab: "speak", fixed: true, list: [...K.ask.open, ...job.list].flatMap(x => sentences(x.answer).map(en => ({ en, note: x.q }))) };
   const pt = K.points.find(p => p.id === id);
   if (pt) return { en: pt.en, back: `#/points/${pt.n}`, tab: "learn", fixed: true, list: [...pt.forms, ...pt.ex] };
@@ -443,7 +451,7 @@ function vCourage() {
 /* ---------- My progress and settings ---------- */
 function vMe() {
   const vs = voices(), cur = pickVoice();
-  const road = [["Grammar points for speaking", count(S.said, "point-"), K.points.length], ["Grammar lessons", K.grammar.filter(l => passed(l.id)).length, K.grammar.length], ["Level tests passed", K.levels.filter(v => S.tests[v.n] >= 80).length, K.levels.length], ["Situations spoken aloud", K.phrases.filter(c => S.said[c.id]).length, K.phrases.length], ["Daily conversations", count(S.said, "talk-life-"), K.life.length], ["More conversations", count(S.said, "talk-") - count(S.said, "talk-life-"), K.talks.length], ["Stories retold", count(S.said, "story-"), K.stories.length], ["Mock interviews", count(S.said, "interview-"), K.interviews.length], ["Speeches", count(S.said, "speech-"), K.speeches.length], ["Voice exercises", K.voice.filter(v => S.vx[v.id]).length, K.voice.length], ["Words seen", allWords.filter(w => S.cards[w.en]).length, allWords.length], ["Pronunciation", PARTS44.filter(p => p.quiz && S.said[`sounds-${p.id}`]).length, PARTS44.filter(p => p.quiz).length], ["Confidence steps", Object.keys(S.ladder).length, K.ladder.length]];
+  const road = [["Grammar points for speaking", count(S.said, "point-"), K.points.length], ["Grammar lessons", K.grammar.filter(l => passed(l.id)).length, K.grammar.length], ["Level tests passed", K.levels.filter(v => S.tests[v.n] >= 80).length, K.levels.length], ["Situations spoken aloud", K.phrases.filter(c => S.said[c.id]).length, K.phrases.length], ["Daily conversations", count(S.said, "talk-life-"), K.life.length], ["More conversations", count(S.said, "talk-") - count(S.said, "talk-life-"), K.talks.length], ["Stories retold", count(S.said, "story-"), K.stories.length], ["Mock interviews", count(S.said, "interview-"), K.interviews.length], ["Soft skills", K.soft.filter(skillDone).length, K.soft.length], ["Etiquette", K.manners.filter(mannerDone).length, K.manners.length], ["Hard conversations", K.scenes.filter(s => sceneBest(s) >= 80).length, K.scenes.length], ["Interview stories", count(S.said, "star-"), K.star.length], ["Real-life missions", count(S.soft.did, ""), K.soft.length], ["Speeches", count(S.said, "speech-"), K.speeches.length], ["Voice exercises", K.voice.filter(v => S.vx[v.id]).length, K.voice.length], ["Words seen", allWords.filter(w => S.cards[w.en]).length, allWords.length], ["Pronunciation", PARTS44.filter(p => p.quiz && S.said[`sounds-${p.id}`]).length, PARTS44.filter(p => p.quiz).length], ["Confidence steps", Object.keys(S.ladder).length, K.ladder.length], ...(S.fixed + slipList().length ? [["Mistakes fixed", S.fixed, S.fixed + slipList().length]] : [])];
   const opts = (list, on) => list.map(o => `<option value="${esc(o[0])}"${String(o[0]) === String(on) ? " selected" : ""}>${esc(o[1])}</option>`).join("");
   page(`${head("My progress", shawlText())}${shawlBox()}
     <p class="after">Days in a row: <b>${streak()}</b>. Days practised: <b>${Object.keys(S.days).length}</b>.</p>
@@ -497,7 +505,7 @@ function vColours() {
 
 /* ---------- navigation ---------- */
 const look = () => { document.documentElement.classList.toggle("show-hindi", !!S.hindi); document.documentElement.dataset.theme = S.theme === "auto" ? daylight.matches ? "light" : "dark" : S.theme; $("meta[name=theme-color]").content = css("--bg"); UNLIT = css("--unlit"); PLAN = css("--plan"); drawTiles(); $$("canvas.shawl").forEach(cv => cv.redraw && cv.redraw()); signal.paint(); };
-const ROUTES = { "": vToday, learn: vLearn, lesson: vLesson, play: vPlay, words: vWords, cards: vCards, verbs: vVerbs, tenses: vTenses, rules: vRules, deck: vDeck, phrasal: vPhrasal, parts: vParts, cheat: vCheat, life: vLife, points: vPoints, mistakes: vMistakes, idioms: vIdioms, upgrades: vUpgrades, sounds: vSounds, common: vCommon, pairs: vPairs, vocab: vVocab, close: vClose, mine: vMine, stories: vStories, story: vStory, interview: vInterview, phrases: vPhrases, group: vGroup, speak: vSpeak, stage: vStage, speech: vSpeech, repeat: vRepeat, talk: vTalk, minute: vMinute, voice: vVoice, courage: vCourage, colours: vColours, me: vMe };
+const ROUTES = { "": vToday, learn: vLearn, lesson: vLesson, play: vPlay, words: vWords, cards: vCards, verbs: vVerbs, tenses: vTenses, rules: vRules, deck: vDeck, phrasal: vPhrasal, parts: vParts, cheat: vCheat, life: vLife, points: vPoints, mistakes: vMistakes, slips: vSlips, idioms: vIdioms, upgrades: vUpgrades, sounds: vSounds, common: vCommon, pairs: vPairs, vocab: vVocab, close: vClose, mine: vMine, stories: vStories, story: vStory, interview: vInterview, phrases: vPhrases, group: vGroup, speak: vSpeak, stage: vStage, speech: vSpeech, repeat: vRepeat, talk: vTalk, minute: vMinute, voice: vVoice, soft: vSoft, softcheck: vSoftCheck, etiquette: vEtiquette, scene: vScene, tones: vTones, star: vStar, missions: vMissions, courage: vCourage, colours: vColours, me: vMe };
 $("#nav").innerHTML = NAV.map(([h, en, ic]) => `<a href="#/${h}" data-nav="${h}">${ICON[ic]}<span>${en}</span></a>`).join("");
 let first = true;
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -506,7 +514,7 @@ function route() {
   const [name = "", ...args] = location.hash.replace(/^#\/?/, "").split("/");
   main.dataset.tab = "";
   (Object.hasOwn(ROUTES, name) ? ROUTES[name] : vToday)(...args);
-  document.body.classList.toggle("focus", ["play", "cards", "repeat"].includes(name) || (name === "voice" && args[0] === "routine") || (name === "interview" && /^\d+$/.test(args[1])));
+  document.body.classList.toggle("focus", ["play", "cards", "repeat"].includes(name) || (name === "voice" && args[0] === "routine") || (["scene", "softcheck"].includes(name) && args.at(-1) === "go") || (name === "interview" && /^\d+$/.test(args[1])));
   $$("[data-nav]").forEach(a => a.dataset.nav === main.dataset.tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const h = $("h1", main); document.title = (h && name ? h.textContent + " | " : "") + "Khulkar";
   scrollTo(0, 0); if (!first && !main.contains(document.activeElement)) main.focus({ preventScroll: true }); first = false;
